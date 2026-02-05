@@ -70,7 +70,8 @@ contract TLISHook is BaseHook, IUnlockCallback {
         address submitter;
         bool zeroForOne;             // Swap direction
         int256 amountSpecified;      // Amount to swap
-        uint160 sqrtPriceLimitX96;   // Price limit
+        uint160 minSqrtPriceX96;     // Minimum acceptable price (worst case)
+        uint160 maxSqrtPriceX96;     // Maximum acceptable price (best case)
         uint256 minAmountOut;        // Minimum amount out for slippage protection
     }
 
@@ -176,6 +177,7 @@ contract TLISHook is BaseHook, IUnlockCallback {
     error BatchStillActive();
     error SlippageExceeded();
     error InvalidEncryptedData();
+    error PoolKeyMismatch();
 
     // -----------------------------------------------
     // Constructor
@@ -250,6 +252,11 @@ contract TLISHook is BaseHook, IUnlockCallback {
         if (batch.startTime == 0) {
             _createNewBatch(poolId, batchId, poolKey);
             batch = s_poolBatches[poolId][batchId];
+        } else {
+            // Verify poolKey matches existing batch to prevent user errors
+            if (keccak256(abi.encode(poolKey)) != keccak256(abi.encode(batch.poolKey))) {
+                revert PoolKeyMismatch();
+            }
         }
 
         // Calculate drand round for decryption (if using drand)
@@ -481,14 +488,16 @@ contract TLISHook is BaseHook, IUnlockCallback {
         try this._decodeIntent(decrypted) returns (
             bool zeroForOne,
             int256 amountSpecified,
-            uint160 sqrtPriceLimitX96,
+            uint160 minSqrtPriceX96,
+            uint160 maxSqrtPriceX96,
             uint256 minAmountOut
         ) {
             return DecryptedIntent({
                 submitter: submitter,
                 zeroForOne: zeroForOne,
                 amountSpecified: amountSpecified,
-                sqrtPriceLimitX96: sqrtPriceLimitX96,
+                minSqrtPriceX96: minSqrtPriceX96,
+                maxSqrtPriceX96: maxSqrtPriceX96,
                 minAmountOut: minAmountOut
             });
         } catch {
@@ -502,10 +511,11 @@ contract TLISHook is BaseHook, IUnlockCallback {
     function _decodeIntent(bytes calldata data) external pure returns (
         bool zeroForOne,
         int256 amountSpecified,
-        uint160 sqrtPriceLimitX96,
+        uint160 minSqrtPriceX96,
+        uint160 maxSqrtPriceX96,
         uint256 minAmountOut
     ) {
-        return abi.decode(data, (bool, int256, uint160, uint256));
+        return abi.decode(data, (bool, int256, uint160, uint160, uint256));
     }
     
     /**
@@ -523,7 +533,10 @@ contract TLISHook is BaseHook, IUnlockCallback {
         for (uint256 i = 0; i < intents.length; i++) {
             DecryptedIntent memory intent = intents[i];
             
-            try this._executeSwap(key, intent) {
+            // Get the drand round for this intent
+            uint256 drandRound = batch.intents[i].drandRound;
+            
+            try this._executeSwap(key, intent, drandRound) {
                 // Swap succeeded
             } catch Error(string memory reason) {
                 // Log failure but continue with other intents
@@ -546,23 +559,34 @@ contract TLISHook is BaseHook, IUnlockCallback {
     }
     
     /**
-     * @notice Execute a single swap
+     * @notice Execute a single swap with surprise price
+     * @dev Uses drand randomness to determine execution price within user bounds
      * @param key Pool key
      * @param intent Decrypted intent to execute
+     * @param drandRound The pre-committed drand round for randomness
      */
     function _executeSwap(
         PoolKey memory key,
-        DecryptedIntent memory intent
+        DecryptedIntent memory intent,
+        uint256 drandRound
     ) external {
         require(msg.sender == address(this), "Only self");
         
-        // Execute swap
+        // Calculate surprise price using drand randomness, market price, and user bounds
+        uint160 surprisePrice = _calculateSurprisePrice(
+            intent.minSqrtPriceX96,
+            intent.maxSqrtPriceX96,
+            drandRound,
+            key
+        );
+        
+        // Execute swap at surprise price
         BalanceDelta delta = poolManager.swap(
             key,
             SwapParams({
                 zeroForOne: intent.zeroForOne,
                 amountSpecified: intent.amountSpecified,
-                sqrtPriceLimitX96: intent.sqrtPriceLimitX96
+                sqrtPriceLimitX96: surprisePrice
             }),
             ""
         );
@@ -738,8 +762,74 @@ contract TLISHook is BaseHook, IUnlockCallback {
         return !batch.executed && block.timestamp >= batch.unlockTime;
     }
 
-    /**
-     * @notice Simple XOR decryption using drand randomness
+    /**     
+     * @notice Calculate surprise execution price using drand randomness
+     * @dev Combines market price, random deviation, and user bounds for fair MEV protection
+     * @param minPrice Minimum acceptable price (user's slippage protection)
+     * @param maxPrice Maximum acceptable price (user's slippage protection)
+     * @param drandRound The pre-committed drand round for this intent
+     * @param key The pool key to get current market price
+     * @return Randomized price around market, clamped to user bounds
+     */
+    function _calculateSurprisePrice(
+        uint160 minPrice,
+        uint160 maxPrice,
+        uint256 drandRound,
+        PoolKey memory key
+    ) internal view returns (uint160) {
+        // Validate user bounds
+        if (minPrice >= maxPrice) {
+            return minPrice; // Fallback to min if invalid bounds
+        }
+        
+        // Get current market price from pool
+        (uint160 marketPrice, , , ) = poolManager.getSlot0(key.toId());
+        
+        // Get drand randomness for the pre-committed round
+        bytes32 randomness;
+        if (address(s_drandOracle) != address(0) && drandRound > 0) {
+            randomness = s_drandOracle.getRandomness(drandRound);
+        }
+        
+        // If no drand randomness, use block-based randomness (less secure but functional)
+        if (randomness == bytes32(0)) {
+            randomness = keccak256(abi.encodePacked(
+                block.timestamp,
+                block.prevrandao,
+                msg.sender
+            ));
+        }
+        
+        // Apply random deviation around market price (±1% for fairness)
+        uint256 maxDeviationBps = 100; // 1% = 100 basis points
+        uint256 deviation = (uint256(marketPrice) * maxDeviationBps) / 10000;
+        
+        // Calculate random offset: -deviation to +deviation
+        uint256 randomValue = uint256(randomness) % (2 * deviation);
+        int256 randomOffset = int256(randomValue) - int256(deviation);
+        
+        // Apply offset to market price
+        int256 surprisePriceInt = int256(uint256(marketPrice)) + randomOffset;
+        
+        // Ensure positive price
+        if (surprisePriceInt <= 0) {
+            surprisePriceInt = int256(uint256(marketPrice));
+        }
+        
+        uint160 surprisePrice = uint160(uint256(surprisePriceInt));
+        
+        // Clamp to user's bounds (respects slippage protection)
+        if (surprisePrice < minPrice) {
+            surprisePrice = minPrice;
+        }
+        if (surprisePrice > maxPrice) {
+            surprisePrice = maxPrice;
+        }
+        
+        return surprisePrice;
+    }
+    
+    /**     * @notice Simple XOR decryption using drand randomness
      * @dev This is a simplified decryption for demo. Post hackathon would use proper AES or similar
      * @param data Encrypted data
      * @param key Decryption key (drand randomness)

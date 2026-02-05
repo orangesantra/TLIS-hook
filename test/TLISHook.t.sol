@@ -131,9 +131,9 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testConstants() public view {
-        assertEq(hook.BATCH_DURATION(), 5 minutes, "Batch duration should be 5 minutes");
-        assertEq(hook.MIN_KEEPER_BOND(), 0.1 ether, "Min keeper bond should be 0.1 ETH");
-        assertEq(hook.BATCH_FEE(), 0.001 ether, "Batch fee should be 0.001 ETH");
+        assertEq(hook.c_batchDuration(), 5 minutes, "Batch duration should be 5 minutes");
+        assertEq(hook.c_minKeeperBond(), 0.1 ether, "Min keeper bond should be 0.1 ETH");
+        assertEq(hook.c_batchFee(), 0.001 ether, "Batch fee should be 0.001 ETH");
     }
 
     // -----------------------------------------------
@@ -159,7 +159,7 @@ contract TLISHookTest is Test, Deployers {
 
         // Verify intent was submitted
         assertTrue(intentHash != bytes32(0), "Intent hash should not be zero");
-        assertEq(hook.userIntentCount(address(this)), 1, "User should have 1 intent");
+        assertEq(hook.s_userIntentCount(address(this)), 1, "User should have 1 intent");
 
         // Verify batch was created
         (
@@ -177,7 +177,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testSubmitIntentInsufficientFee() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
 
         // Should revert with insufficient fee
         vm.expectRevert(TLISHook.InsufficientFee.selector);
@@ -185,9 +185,9 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testSubmitMultipleIntents() public {
-        bytes memory encryptedData1 = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
-        bytes memory encryptedData2 = abi.encode(false, int256(-2 ether), TickMath.MAX_SQRT_PRICE - 1, 1.8 ether);
-        bytes memory encryptedData3 = abi.encode(true, int256(-0.5 ether), TickMath.MIN_SQRT_PRICE + 1, 0.45 ether);
+        bytes memory encryptedData1 = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
+        bytes memory encryptedData2 = abi.encode(false, int256(-2 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 1.8 ether);
+        bytes memory encryptedData3 = abi.encode(true, int256(-0.5 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.45 ether);
 
         uint256 batchId = hook.getCurrentBatchId(poolId);
 
@@ -198,11 +198,11 @@ contract TLISHookTest is Test, Deployers {
 
         // Verify all intents are in the same batch
         assertEq(hook.getBatchIntentCount(poolId, batchId), 3, "Batch should have 3 intents");
-        assertEq(hook.userIntentCount(address(this)), 3, "User should have 3 intents");
+        assertEq(hook.s_userIntentCount(address(this)), 3, "User should have 3 intents");
     }
 
     function testCannotSubmitDuplicateIntent() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
 
         // Submit first intent
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
@@ -214,7 +214,7 @@ contract TLISHookTest is Test, Deployers {
         // This should succeed as timestamp changed
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
         
-        assertEq(hook.userIntentCount(address(this)), 2, "Should have 2 intents");
+        assertEq(hook.s_userIntentCount(address(this)), 2, "Should have 2 intents");
     }
 
     // -----------------------------------------------
@@ -222,7 +222,7 @@ contract TLISHookTest is Test, Deployers {
     // -----------------------------------------------
 
     function testBatchCreation() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         
         uint256 batchId = hook.getCurrentBatchId(poolId);
         
@@ -244,7 +244,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testBatchNotReadyForExecution() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         
         uint256 batchId = hook.getCurrentBatchId(poolId);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
@@ -255,7 +255,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testBatchExecution() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         
         uint256 batchId = hook.getCurrentBatchId(poolId);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
@@ -279,7 +279,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testCannotExecuteBatchTwice() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         
         uint256 batchId = hook.getCurrentBatchId(poolId);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
@@ -295,7 +295,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testMultipleBatches() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
 
         // Submit to first batch
         uint256 batch1Id = hook.getCurrentBatchId(poolId);
@@ -322,7 +322,7 @@ contract TLISHookTest is Test, Deployers {
         hook.registerKeeper{value: 0.1 ether}();
 
         // Verify keeper bond
-        assertEq(hook.keeperBonds(address(this)), 0.1 ether, "Keeper bond should be 0.1 ETH");
+        assertEq(hook.s_keeperBonds(address(this)), 0.1 ether, "Keeper bond should be 0.1 ETH");
     }
 
     function testKeeperRegistrationInsufficientBond() public {
@@ -334,7 +334,7 @@ contract TLISHookTest is Test, Deployers {
         // Register as keeper
         hook.registerKeeper{value: 0.1 ether}();
 
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         uint256 batchId = hook.getCurrentBatchId(poolId);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
 
@@ -350,7 +350,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testNonKeeperCannotExecuteDuringPriorityWindow() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         uint256 batchId = hook.getCurrentBatchId(poolId);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
 
@@ -364,7 +364,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testNonKeeperCanExecuteAfterPriorityWindow() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         uint256 batchId = hook.getCurrentBatchId(poolId);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
 
@@ -388,7 +388,7 @@ contract TLISHookTest is Test, Deployers {
         uint256 balanceAfter = address(this).balance;
 
         assertEq(balanceAfter - balanceBefore, 0.1 ether, "Should receive bond back");
-        assertEq(hook.keeperBonds(address(this)), 0, "Bond should be zero after withdrawal");
+        assertEq(hook.s_keeperBonds(address(this)), 0, "Bond should be zero after withdrawal");
     }
 
     // -----------------------------------------------
@@ -403,7 +403,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testIsBatchReady() public {
-        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         uint256 batchId = hook.getCurrentBatchId(poolId);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData);
 
@@ -419,7 +419,7 @@ contract TLISHookTest is Test, Deployers {
     }
 
     function testGetPoolStats() public {
-        bytes memory encryptedData1 = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, 0.9 ether);
+        bytes memory encryptedData1 = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         
         // Submit and execute first batch
         uint256 batch1Id = hook.getCurrentBatchId(poolId);
@@ -433,8 +433,8 @@ contract TLISHookTest is Test, Deployers {
         
         // Submit and execute second batch with different data
         uint256 batch2Id = hook.getCurrentBatchId(poolId);
-        bytes memory encryptedData2 = abi.encode(false, int256(-2 ether), TickMath.MAX_SQRT_PRICE - 1, 1.8 ether);
-        bytes memory encryptedData3 = abi.encode(true, int256(-0.5 ether), TickMath.MIN_SQRT_PRICE + 1, 0.45 ether);
+        bytes memory encryptedData2 = abi.encode(false, int256(-2 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 1.8 ether);
+        bytes memory encryptedData3 = abi.encode(true, int256(-0.5 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.45 ether);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData2);
         hook.submitIntent{value: 0.001 ether}(poolKey, encryptedData3);
         (, , uint256 unlockTime2, , ,) = hook.getBatchInfo(poolId, batch2Id);

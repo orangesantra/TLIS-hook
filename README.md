@@ -8,10 +8,10 @@ The TLIS Hook allows users to submit encrypted trading intents that are collecte
 
 ## Key Features
 
-- 🔐 **Privacy Through Time-Locking**: Encrypted intents prevent MEV exploitation
-- 📦 **Batch Processing**: 5-minute collection windows for better price discovery  
-- 🤖 **Keeper System**: Priority execution with economic incentives
-- 💰 **Fee Distribution**: 50% of fees to executors, protocol sustainability
+-  **Privacy Through Time-Locking**: Encrypted intents prevent MEV exploitation
+-  **Batch Processing**: 5-minute collection windows for better price discovery  
+-  **Keeper System**: Priority execution with economic incentives
+-  **Fee Distribution**: 50% of fees to executors, protocol sustainability
 
 ## Quick Start
 

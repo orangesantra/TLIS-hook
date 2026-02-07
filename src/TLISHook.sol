@@ -12,6 +12,7 @@ import {BeforeSwapDelta, BeforeSwapDeltaLibrary} from "lib/v4-periphery/lib/v4-c
 import {Currency, CurrencyLibrary} from "lib/v4-periphery/lib/v4-core/src/types/Currency.sol";
 import {SwapParams} from "lib/v4-periphery/lib/v4-core/src/types/PoolOperation.sol";
 import {CurrencySettler} from "lib/v4-periphery/lib/v4-core/test/utils/CurrencySettler.sol";
+import {StateLibrary} from "lib/v4-periphery/lib/v4-core/src/libraries/StateLibrary.sol";
 import {IERC20} from "lib/v4-periphery/lib/v4-core/lib/openzeppelin-contracts/contracts/token/ERC20/IERC20.sol";
 
 interface IDrandOracle {
@@ -26,11 +27,23 @@ interface IDrandOracle {
  * @author Privacy Hook Team
  * @notice Implements batch-based privacy-preserving swap execution using time-locked intents
  * @dev Collects encrypted swap intents in batches and executes them after a time delay to prevent MEV
+ * 
+ * HOW IT WORKS:
+ * 1. Users deposit tokens into the hook via depositTokens()
+ * 2. Users submit encrypted intents via submitIntent() (pays small fee)
+ * 3. Intents are batched for 5 minutes, then locked
+ * 4. After 1-minute delay, keepers can execute batches via executeBatch()
+ * 5. Hook decrypts intents using drand randomness
+ * 6. Hook calculates "surprise price" (market ±1%) for each intent
+ * 7. Hook executes swaps using poolManager.swap() within unlock callback
+ * 8. Hook settles using its own balance (debits user deposits, credits outputs)
+ * 9. Users can withdraw resulting tokens via withdrawTokens()
  */
 contract TLISHook is BaseHook, IUnlockCallback {
     using PoolIdLibrary for PoolKey;
     using CurrencyLibrary for Currency;
     using CurrencySettler for Currency;
+    using StateLibrary for IPoolManager;
 
     // -----------------------------------------------
     // Structs & Types
@@ -73,6 +86,7 @@ contract TLISHook is BaseHook, IUnlockCallback {
         uint160 minSqrtPriceX96;     // Minimum acceptable price (worst case)
         uint160 maxSqrtPriceX96;     // Maximum acceptable price (best case)
         uint256 minAmountOut;        // Minimum amount out for slippage protection
+        uint256 drandRound;          // drand round for surprise price calculation
     }
 
     // -----------------------------------------------
@@ -97,7 +111,7 @@ contract TLISHook is BaseHook, IUnlockCallback {
     
     // Keeper/executor management
     mapping(address => uint256) public s_keeperBonds;
-    uint256 public constant c_minKeeperBond = 0.1 ether;
+    uint256 public constant c_minKeeperBond = 0.001 ether;
     
     // Fee collection
     mapping(address => uint256) public s_collectedFees;
@@ -114,6 +128,9 @@ contract TLISHook is BaseHook, IUnlockCallback {
     // drand integration
     IDrandOracle public s_drandOracle;
     bool public s_useDrandEncryption;
+    
+    // User token balances (deposits for intents)
+    mapping(address => mapping(Currency => uint256)) public s_userBalances;
 
     // -----------------------------------------------
     // Events
@@ -162,6 +179,18 @@ contract TLISHook is BaseHook, IUnlockCallback {
         address indexed keeper,
         uint256 amount
     );
+    
+    event TokensDeposited(
+        address indexed user,
+        Currency indexed currency,
+        uint256 amount
+    );
+    
+    event TokensWithdrawn(
+        address indexed user,
+        Currency indexed currency,
+        uint256 amount
+    );
 
     // -----------------------------------------------
     // Errors
@@ -178,6 +207,8 @@ contract TLISHook is BaseHook, IUnlockCallback {
     error SlippageExceeded();
     error InvalidEncryptedData();
     error PoolKeyMismatch();
+    error InsufficientBalance();
+    error TransferFailed();
 
     // -----------------------------------------------
     // Constructor
@@ -217,11 +248,66 @@ contract TLISHook is BaseHook, IUnlockCallback {
     }
 
     // -----------------------------------------------
+    // Token Management
+    // -----------------------------------------------
+    
+    /**
+     * @notice Deposit tokens to fund future intents
+     * @param currency The currency to deposit
+     * @param amount Amount to deposit
+     */
+    function depositTokens(Currency currency, uint256 amount) external {
+        require(amount > 0, "Amount must be > 0");
+        
+        // Transfer tokens from user to hook
+        bool success = IERC20(Currency.unwrap(currency)).transferFrom(
+            msg.sender,
+            address(this),
+            amount
+        );
+        if (!success) revert TransferFailed();
+        
+        s_userBalances[msg.sender][currency] += amount;
+        
+        emit TokensDeposited(msg.sender, currency, amount);
+    }
+    
+    /**
+     * @notice Withdraw unused tokens
+     * @param currency The currency to withdraw
+     * @param amount Amount to withdraw
+     */
+    function withdrawTokens(Currency currency, uint256 amount) external {
+        if (s_userBalances[msg.sender][currency] < amount) revert InsufficientBalance();
+        
+        s_userBalances[msg.sender][currency] -= amount;
+        
+        bool success = IERC20(Currency.unwrap(currency)).transfer(
+            msg.sender,
+            amount
+        );
+        if (!success) revert TransferFailed();
+        
+        emit TokensWithdrawn(msg.sender, currency, amount);
+    }
+    
+    /**
+     * @notice Check user's deposited balance
+     * @param user User address
+     * @param currency Currency to check
+     * @return User's balance
+     */
+    function getUserBalance(address user, Currency currency) external view returns (uint256) {
+        return s_userBalances[user][currency];
+    }
+
+    // -----------------------------------------------
     // Intent Submission
     // -----------------------------------------------
 
     /**
      * @notice Submit an encrypted trading intent to the current batch
+     * @dev Users must have deposited sufficient tokens first via depositTokens()
      * @param poolKey The pool key for the intended swap
      * @param encryptedData Encrypted swap parameters
      * @return intentHash Hash of the submitted intent
@@ -363,7 +449,7 @@ contract TLISHook is BaseHook, IUnlockCallback {
         batch.executed = true;
         batch.executor = msg.sender;
 
-        // Execute intents (simplified - in production, decrypt and execute actual swaps)
+        // Execute intents: decrypt and execute actual swaps with surprise pricing
         uint256 successfulExecutions = _executeBatchIntents(poolId, batchId);
 
         // Update statistics
@@ -498,7 +584,8 @@ contract TLISHook is BaseHook, IUnlockCallback {
                 amountSpecified: amountSpecified,
                 minSqrtPriceX96: minSqrtPriceX96,
                 maxSqrtPriceX96: maxSqrtPriceX96,
-                minAmountOut: minAmountOut
+                minAmountOut: minAmountOut,
+                drandRound: drandRound
             });
         } catch {
             revert InvalidEncryptedData();
@@ -534,7 +621,7 @@ contract TLISHook is BaseHook, IUnlockCallback {
             DecryptedIntent memory intent = intents[i];
             
             // Get the drand round for this intent
-            uint256 drandRound = batch.intents[i].drandRound;
+            uint256 drandRound = intent.drandRound;
             
             try this._executeSwap(key, intent, drandRound) {
                 // Swap succeeded
@@ -597,18 +684,36 @@ contract TLISHook is BaseHook, IUnlockCallback {
             revert SlippageExceeded();
         }
         
-        // Settle currencies
+        // Settle currencies using hook's balance and user deposits
         if (delta.amount0() < 0) {
-            key.currency0.settle(poolManager, intent.submitter, uint256(uint128(-delta.amount0())), false);
+            // Hook needs to pay currency0 to pool
+            uint256 amount = uint256(uint128(-delta.amount0()));
+            if (s_userBalances[intent.submitter][key.currency0] < amount) {
+                revert InsufficientBalance();
+            }
+            s_userBalances[intent.submitter][key.currency0] -= amount;
+            key.currency0.settle(poolManager, address(this), amount, false);
         }
         if (delta.amount1() < 0) {
-            key.currency1.settle(poolManager, intent.submitter, uint256(uint128(-delta.amount1())), false);
+            // Hook needs to pay currency1 to pool
+            uint256 amount = uint256(uint128(-delta.amount1()));
+            if (s_userBalances[intent.submitter][key.currency1] < amount) {
+                revert InsufficientBalance();
+            }
+            s_userBalances[intent.submitter][key.currency1] -= amount;
+            key.currency1.settle(poolManager, address(this), amount, false);
         }
         if (delta.amount0() > 0) {
-            key.currency0.take(poolManager, intent.submitter, uint256(uint128(delta.amount0())), false);
+            // Hook receives currency0 from pool and credits user
+            uint256 amount = uint256(uint128(delta.amount0()));
+            key.currency0.take(poolManager, address(this), amount, false);
+            s_userBalances[intent.submitter][key.currency0] += amount;
         }
         if (delta.amount1() > 0) {
-            key.currency1.take(poolManager, intent.submitter, uint256(uint128(delta.amount1())), false);
+            // Hook receives currency1 from pool and credits user
+            uint256 amount = uint256(uint128(delta.amount1()));
+            key.currency1.take(poolManager, address(this), amount, false);
+            s_userBalances[intent.submitter][key.currency1] += amount;
         }
     }
 
@@ -829,7 +934,8 @@ contract TLISHook is BaseHook, IUnlockCallback {
         return surprisePrice;
     }
     
-    /**     * @notice Simple XOR decryption using drand randomness
+    /**     
+     * @notice Simple XOR decryption using drand randomness
      * @dev This is a simplified decryption for demo. Post hackathon would use proper AES or similar
      * @param data Encrypted data
      * @param key Decryption key (drand randomness)

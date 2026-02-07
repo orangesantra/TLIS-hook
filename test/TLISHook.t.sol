@@ -132,7 +132,7 @@ contract TLISHookTest is Test, Deployers {
 
     function testConstants() public view {
         assertEq(hook.c_batchDuration(), 5 minutes, "Batch duration should be 5 minutes");
-        assertEq(hook.c_minKeeperBond(), 0.1 ether, "Min keeper bond should be 0.1 ETH");
+        assertEq(hook.c_minKeeperBond(), 0.001 ether, "Min keeper bond should be 0.001 ETH");
         assertEq(hook.c_batchFee(), 0.001 ether, "Batch fee should be 0.001 ETH");
     }
 
@@ -319,20 +319,20 @@ contract TLISHookTest is Test, Deployers {
 
     function testKeeperRegistration() public {
         // Register as keeper
-        hook.registerKeeper{value: 0.1 ether}();
+        hook.registerKeeper{value: 0.001 ether}();
 
         // Verify keeper bond
-        assertEq(hook.s_keeperBonds(address(this)), 0.1 ether, "Keeper bond should be 0.1 ETH");
+        assertEq(hook.s_keeperBonds(address(this)), 0.001 ether, "Keeper bond should be 0.001 ETH");
     }
 
     function testKeeperRegistrationInsufficientBond() public {
         vm.expectRevert(TLISHook.KeeperBondTooLow.selector);
-        hook.registerKeeper{value: 0.01 ether}();
+        hook.registerKeeper{value: 0.0001 ether}();
     }
 
     function testKeeperPriorityExecution() public {
         // Register as keeper
-        hook.registerKeeper{value: 0.1 ether}();
+        hook.registerKeeper{value: 0.001 ether}();
 
         bytes memory encryptedData = abi.encode(true, int256(-1 ether), TickMath.MIN_SQRT_PRICE + 1, TickMath.MAX_SQRT_PRICE - 1, 0.9 ether);
         uint256 batchId = hook.getCurrentBatchId(poolId);
@@ -381,13 +381,13 @@ contract TLISHookTest is Test, Deployers {
 
     function testKeeperBondWithdrawal() public {
         // Register and then withdraw
-        hook.registerKeeper{value: 0.1 ether}();
+        hook.registerKeeper{value: 0.001 ether}();
         
         uint256 balanceBefore = address(this).balance;
         hook.withdrawKeeperBond();
         uint256 balanceAfter = address(this).balance;
 
-        assertEq(balanceAfter - balanceBefore, 0.1 ether, "Should receive bond back");
+        assertEq(balanceAfter - balanceBefore, 0.001 ether, "Should receive bond back");
         assertEq(hook.s_keeperBonds(address(this)), 0, "Bond should be zero after withdrawal");
     }
 

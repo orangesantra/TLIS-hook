@@ -314,13 +314,21 @@ contract TLISHook is BaseHook, IUnlockCallback {
      */
     function submitIntent(
         PoolKey calldata poolKey,
-        bytes calldata encryptedData
+        bytes calldata encryptedData,
+        uint256 targetBatchId
     ) external payable returns (bytes32 intentHash) {
         // Validate fee payment
         if (msg.value < c_batchFee) revert InsufficientFee();
 
         PoolId poolId = poolKey.toId();
-        uint256 batchId = getCurrentBatchId(poolId);
+        uint256 currentBatchId = getCurrentBatchId(poolId);
+        
+        // Validate target batch is reasonable (current, next, or one after)
+        if (targetBatchId < currentBatchId || targetBatchId > currentBatchId + 2) {
+            revert InvalidIntent();
+        }
+        
+        uint256 batchId = targetBatchId;
 
         // Create intent hash
         intentHash = keccak256(abi.encodePacked(

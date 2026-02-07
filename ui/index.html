@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TLIS - Time-Locked Intent Settlement</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0a0e1a 0%, #1a1f2e 100%);
+            color: #fff;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px;
+            background: rgba(30, 36, 51, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            margin-bottom: 30px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background: rgba(59, 130, 246, 0.2);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .logo-text h1 {
+            font-size: 20px;
+            font-weight: bold;
+        }
+
+        .logo-text p {
+            font-size: 11px;
+            color: #9ca3af;
+        }
+
+        .wallet-section {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .network-badge {
+            padding: 6px 12px;
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+            border-radius: 8px;
+            font-size: 14px;
+            color: #3b82f6;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background: #3b82f6;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        button {
+            padding: 10px 20px;
+            background: #3b82f6;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        button:hover {
+            background: #2563eb;
+        }
+
+        button:disabled {
+            background: #374151;
+            cursor: not-allowed;
+        }
+
+        /* Grid Layout */
+        .grid {
+            display: grid;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .grid-2 {
+            grid-template-columns: repeat(2, 1fr);
+        }
+
+        @media (max-width: 768px) {
+            .grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Card */
+        .card {
+            background: rgba(30, 36, 51, 0.7);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 24px;
+        }
+
+        .card h2 {
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+
+        /* Input */
+        .input-group {
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+
+        .input-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            color: #9ca3af;
+            margin-bottom: 8px;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        input[type="number"] {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: white;
+            font-size: 24px;
+            font-family: monospace;
+            outline: none;
+        }
+
+        .token-button {
+            padding: 8px 16px;
+            background: rgba(255, 255, 255, 0.05);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+        }
+
+        /* Info Box */
+        .info-box {
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            margin: 16px 0;
+        }
+
+        .info-blue {
+            background: rgba(59, 130, 246, 0.1);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+
+        .info-green {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+
+        .info-purple {
+            background: rgba(168, 85, 247, 0.1);
+            border: 1px solid rgba(168, 85, 247, 0.2);
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 4px 0;
+        }
+
+        /* Countdown */
+        .countdown {
+            font-size: 28px;
+            font-family: monospace;
+            font-weight: bold;
+            color: #f59e0b;
+        }
+
+        .countdown.unlocked {
+            color: #10b981;
+        }
+
+        /* Batch Card */
+        .batch-scroll {
+            display: flex;
+            gap: 16px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+        }
+
+        .batch-card {
+            min-width: 250px;
+            padding: 16px;
+            border-radius: 12px;
+            border: 1px solid;
+        }
+
+        .batch-ready {
+            background: rgba(16, 185, 129, 0.1);
+            border-color: rgba(16, 185, 129, 0.2);
+        }
+
+        .batch-locked {
+            background: rgba(239, 68, 68, 0.1);
+            border-color: rgba(239, 68, 68, 0.2);
+        }
+
+        .batch-executed {
+            background: rgba(107, 114, 128, 0.1);
+            border-color: rgba(107, 114, 128, 0.2);
+        }
+
+        /* Stats */
+        .stat {
+            margin-bottom: 24px;
+        }
+
+        .stat-label {
+            color: #9ca3af;
+            font-size: 14px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+        }
+
+        /* Activity */
+        .activity-item {
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+            border: 1px solid;
+        }
+
+        .activity-executed {
+            background: rgba(16, 185, 129, 0.05);
+            border-color: rgba(16, 185, 129, 0.2);
+        }
+
+        .activity-pending {
+            background: rgba(59, 130, 246, 0.05);
+            border-color: rgba(59, 130, 246, 0.2);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .mb-2 {
+            margin-bottom: 8px;
+        }
+
+        .text-sm {
+            font-size: 14px;
+        }
+
+        .text-gray {
+            color: #9ca3af;
+        }
+
+        .mono {
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">
+                <div class="logo-icon">🔒</div>
+                <div class="logo-text">
+                    <h1>TLIS</h1>
+                    <p>Time-Locked Intent Settlement</p>
+                </div>
+            </div>
+            <div class="wallet-section">
+                <div class="network-badge">
+                    <div class="pulse"></div>
+                    <span>Sepolia</span>
+                </div>
+                <button id="connectBtn" onclick="connectWallet()">Connect Wallet</button>
+                <div id="walletInfo" class="hidden">
+                    <span class="mono" id="walletAddress"></span>
+                    <button onclick="disconnect()">Disconnect</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Grid -->
+        <div class="grid grid-2">
+            <!-- Swap Card -->
+            <div class="card">
+                <h2>💱 New Swap</h2>
+                
+                <div class="text-sm text-gray mb-2">
+                    <div class="info-row">
+                        <span>WETH Balance:</span>
+                        <span class="mono" id="wethBalance">0.0</span>
+                    </div>
+                    <div class="info-row">
+                        <span>USDC Balance:</span>
+                        <span class="mono" id="usdcBalance">0</span>
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <div class="input-label">
+                        <span>Sell</span>
+                        <span id="sellBalance">Balance: 0.0</span>
+                    </div>
+                    <div class="input-row">
+                        <input type="number" id="sellAmount" placeholder="0.0" step="0.01">
+                        <button class="token-button">WETH ▼</button>
+                    </div>
+                </div>
+
+                <div style="text-align: center; margin: -6px 0;">
+                    <div style="display: inline-block; padding: 8px; background: #0a0e1a; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);">
+                        ↓
+                    </div>
+                </div>
+
+                <div class="input-group">
+                    <div class="input-label">
+                        <span>Buy</span>
+                        <span id="buyEstimate"></span>
+                    </div>
+                    <div class="input-row">
+                        <input type="number" id="buyAmount" placeholder="auto" readonly style="color: #9ca3af;">
+                        <button class="token-button">USDC ▼</button>
+                    </div>
+                </div>
+
+                <div class="info-box info-blue">
+                    <div class="info-row">
+                        <span>Target Batch:</span>
+                        <span class="mono" id="targetBatch">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span>Fee:</span>
+                        <span class="mono" id="batchFee">-</span>
+                    </div>
+                </div>
+
+                <button style="width: 100%; padding: 16px; font-size: 16px;" onclick="submitIntent()">
+                    🔐 Encrypt & Submit Intent
+                </button>
+
+                <p class="text-center text-sm text-gray" style="margin-top: 12px;">
+                    🔒 Your intent will be encrypted and cannot be front-run
+                </p>
+            </div>
+
+            <!-- Current Batch -->
+            <div class="card">
+                <h2>⏰ Current Batch</h2>
+                
+                <div class="mono" style="font-size: 32px; font-weight: bold; margin-bottom: 16px;">
+                    #<span id="currentBatchId">-</span>
+                </div>
+
+                <div class="mb-2">
+                    <div class="info-row text-sm text-gray">
+                        <span>Intents</span>
+                        <span class="mono"><span id="intentCount">0</span></span>
+                    </div>
+                    <div style="height: 8px; background: rgba(0,0,0,0.3); border-radius: 4px; overflow: hidden; margin-top: 8px;">
+                        <div id="intentProgress" style="height: 100%; background: #3b82f6; width: 0%;"></div>
+                    </div>
+                </div>
+
+                <div class="info-box" style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.2);">
+                    <div class="info-row">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 20px;">⏰</span>
+                            <span class="text-sm">Closes in:</span>
+                        </div>
+                        <div class="countdown" id="closesIn">--:--</div>
+                    </div>
+                </div>
+
+                <div class="info-box info-blue">
+                    <div class="info-row">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <span style="font-size: 20px;">⚡</span>
+                            <span class="text-sm" id="unlockLabel">Unlocks in:</span>
+                        </div>
+                        <div class="countdown" id="unlocksIn">--:--</div>
+                    </div>
+                </div>
+
+                <div class="info-box" style="background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.05);">
+                    <div class="info-row text-sm">
+                        <span class="text-gray">Drand Round:</span>
+                        <span class="mono" id="drandRound">-</span>
+                    </div>
+                </div>
+
+                <div id="keeperPriority" class="info-box info-purple hidden">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
+                        <span style="font-size: 18px;">🛡️</span>
+                        <span style="font-weight: 600; color: #a855f7;">Keeper Priority Active</span>
+                    </div>
+                    <div class="text-sm text-gray">
+                        Public execution in: <span class="mono" style="font-weight: bold; color: #a855f7;" id="priorityTime">00:48</span>
+                    </div>
+                </div>
+
+                <button id="executeBtn" style="width: 100%; padding: 16px; font-size: 16px;" onclick="executeBatch()">
+                    ⏰ Waiting for Unlock
+                </button>
+
+                <button id="registerKeeperBtn" class="hidden" style="width: 100%; margin-top: 12px; background: rgba(168, 85, 247, 0.2); border: 1px solid rgba(168, 85, 247, 0.3);" onclick="registerKeeper()">
+                    🛡️ Register as Keeper (0.001 ETH)
+                </button>
+            </div>
+        </div>
+
+        <!-- Batch Queue -->
+        <div class="card" style="margin-bottom: 20px;">
+            <h2>📦 Batch Queue</h2>
+            <div class="batch-scroll" id="batchQueue">
+                <div class="text-center text-gray" style="padding: 40px;">
+                    Connect wallet to view batches
+                </div>
+            </div>
+        </div>
+
+        <!-- Stats & Activity -->
+        <div class="grid grid-2">
+            <div class="card">
+                <h2>📊 Stats</h2>
+                <div class="text-center text-gray" style="padding: 40px;">
+                    Connect wallet to view stats
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>📜 Your Activity</h2>
+                <div id="activityFeed" class="text-center text-gray" style="padding: 40px;">
+                    No activity yet
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ========================================
+        // STEP 1: Load ethers.js with fallback CDNs
+        // ========================================
+        (function loadEthers() {
+            const cdnUrls = [
+                'https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js',
+                'https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js',
+                'https://cdn.ethers.io/lib/ethers-5.7.umd.min.js'
+            ];
+            
+            let currentCdn = 0;
+            
+            function tryLoadEthers() {
+                if (currentCdn >= cdnUrls.length) {
+                    console.error('Failed to load ethers.js from all CDN sources');
+                    alert('Failed to load required libraries. Please check your internet connection.');
+                    return;
+                }
+                
+                const script = document.createElement('script');
+                script.src = cdnUrls[currentCdn];
+                script.type = 'text/javascript';
+                
+                script.onload = function() {
+                    console.log('✓ ethers.js loaded from:', cdnUrls[currentCdn]);
+                    initializeApp();
+                };
+                
+                script.onerror = function() {
+                    console.warn('✗ Failed to load from:', cdnUrls[currentCdn]);
+                    currentCdn++;
+                    tryLoadEthers();
+                };
+                
+                document.head.appendChild(script);
+            }
+            
+            tryLoadEthers();
+        })();
+
+        // ========================================
+        // STEP 2: Detect MetaMask with multiple methods
+        // ========================================
+        function detectEthereum() {
+            // Method 1: Standard window.ethereum
+            if (typeof window.ethereum !== 'undefined') {
+                console.log('✓ Ethereum provider detected: window.ethereum');
+                return window.ethereum;
+            }
+            
+            // Method 2: Check for MetaMask specifically
+            if (typeof window.MetaMask !== 'undefined') {
+                console.log('✓ Ethereum provider detected: window.MetaMask');
+                return window.MetaMask;
+            }
+            
+            // Method 3: Legacy web3
+            if (typeof window.web3 !== 'undefined' && window.web3.currentProvider) {
+                console.log('✓ Ethereum provider detected: window.web3.currentProvider');
+                return window.web3.currentProvider;
+            }
+            
+            console.warn('✗ No Ethereum provider detected');
+            return null;
+        }
+
+        // Wait for MetaMask with exponential backoff
+        async function waitForEthereum(maxAttempts = 50) {
+            for (let i = 0; i < maxAttempts; i++) {
+                const provider = detectEthereum();
+                if (provider) return provider;
+                
+                const delay = Math.min(100 * Math.pow(1.1, i), 1000); // 100ms to 1s
+                console.log(`Waiting for MetaMask... attempt ${i + 1}/${maxAttempts}`);
+                await new Promise(resolve => setTimeout(resolve, delay));
+            }
+            return null;
+        }
+
+        // ========================================
+        // STEP 3: Initialize app after ethers.js loads
+        // ========================================
+        async function initializeApp() {
+            console.log('=== App Initialization ===');
+            console.log('ethers available:', typeof ethers !== 'undefined');
+            
+            if (typeof ethers === 'undefined') {
+                console.error('ethers is still undefined after load');
+                return;
+            }
+            
+            // Wait for ethereum provider
+            const ethereumProvider = await waitForEthereum();
+            
+            if (!ethereumProvider) {
+                console.warn('MetaMask not detected after waiting');
+            } else {
+                console.log('✓ Ready to connect wallet');
+                setupEthereumListeners();
+            }
+        }
+
+        // ========================================
+        // Contract Configuration
+        // ========================================
+        const ADDRESSES = {
+            TLIS_HOOK: '0xF1CB36943FF487579B02BC2CAcA1a20e071DC0C0',
+            DRAND_ORACLE: '0x811c9DB20A7CB364F73Fc21034C58E85AF7CD8a8',
+            TEST_USDC: '0xEC476a01F537992aD68D8C16AAcc12a214f05dAC',
+            TEST_WETH: '0x7D07C0A8a726aa9c30d5477F15Aa1D0B8532c589',
+            POOL_MANAGER: '0x7Da1D65F8B249183667cdE74C5CBD46dD38AA829',
+        };
+
+        // Drand config
+        const DRAND_CONFIG = {
+            GENESIS: 1692803367,
+            PERIOD: 3,
+            CHAIN_HASH: '8990e7a9aaed2ffed73dbd7092123d6f289930540d7651336225dc172e51b2ce',
+        };
+
+        // Hook config
+        const HOOK_CONFIG = {
+            BATCH_DURATION: 5 * 60, // 5 minutes
+            EXECUTION_DELAY: 1 * 60, // 1 minute
+        };
+
+        // Contract ABIs
+        const TLIS_HOOK_ABI = [
+            "function getCurrentBatchId(bytes32 poolId) view returns (uint256)",
+            "function getBatchInfo(bytes32 poolId, uint256 batchId) view returns (uint256 startTime, uint256 lockTime, uint256 drandRound, uint256 intentCount, bool executed, address executor)",
+            "function getBatchIntentCount(bytes32 poolId, uint256 batchId) view returns (uint256)",
+            "function getUserBalance(address user, address currency) view returns (uint256)",
+            "function submitIntent(tuple(address currency0, address currency1, uint24 fee, int24 tickSpacing, address hooks) poolKey, bytes encryptedData, uint256 targetBatchId) payable returns (bytes32)",
+            "function executeBatch(bytes32 poolId, uint256 batchId)",
+            "function registerKeeper() payable",
+            "function s_keeperBonds(address keeper) view returns (uint256)",
+            "function depositTokens(address currency, uint256 amount)",
+            "function c_batchFee() view returns (uint256)",
+            "function c_minKeeperBond() view returns (uint256)"
+        ];
+
+        const ERC20_ABI = [
+            "function balanceOf(address owner) view returns (uint256)",
+            "function approve(address spender, uint256 amount) returns (bool)",
+            "function allowance(address owner, address spender) view returns (uint256)"
+        ];
+
+        const DRAND_ORACLE_ABI = [
+            "function submitRandomness(uint256 round, bytes32 randomness)",
+            "function getRandomness(uint256 round) view returns (bytes32)",
+            "function isAvailable(uint256 round) view returns (bool)"
+        ];
+
+        let provider, signer, userAddress;
+        let tlisHook, wethContract, usdcContract, oracleContract;
+        let poolId;
+        let currentBatchId = 0;
+        let isKeeper = false;
+
+        // Create pool ID from pool key
+        function getPoolId() {
+            // Pool key: USDC < WETH, fee 3000, tickSpacing 60, hooks
+            const poolKey = {
+                currency0: ADDRESSES.TEST_USDC,
+                currency1: ADDRESSES.TEST_WETH,
+                fee: 3000,
+                tickSpacing: 60,
+                hooks: ADDRESSES.TLIS_HOOK
+            };
+            
+            // Calculate pool ID (keccak256 of encoded pool key)
+            const encoded = ethers.utils.defaultAbiCoder.encode(
+                ['address', 'address', 'uint24', 'int24', 'address'],
+                [poolKey.currency0, poolKey.currency1, poolKey.fee, poolKey.tickSpacing, poolKey.hooks]
+            );
+            return ethers.utils.keccak256(encoded);
+        }
+
+        // XOR encryption/decryption
+        function xorEncrypt(data, key) {
+            const dataBytes = ethers.utils.arrayify(data);
+            const keyBytes = ethers.utils.arrayify(key);
+            const result = new Uint8Array(dataBytes.length);
+            
+            for (let i = 0; i < dataBytes.length; i++) {
+                result[i] = dataBytes[i] ^ keyBytes[i % keyBytes.length];
+            }
+            
+            return ethers.utils.hexlify(result);
+        }
+
+        // Fetch drand randomness
+        async function fetchDrandRandomness(round) {
+            try {
+                const url = `https://api.drand.sh/${DRAND_CONFIG.CHAIN_HASH}/public/${round}`;
+                const response = await fetch(url);
+                const data = await response.json();
+                return '0x' + data.randomness;
+            } catch (error) {
+                console.error('Failed to fetch drand:', error);
+                // Fallback to test randomness
+                return ethers.utils.keccak256(ethers.utils.defaultAbiCoder.encode(['uint256', 'string'], [round, 'test']));
+            }
+        }
+
+        // Calculate drand round for batch
+        function getDrandRoundForBatch(batchId) {
+            const unlockTime = (Number(batchId) + 1) * HOOK_CONFIG.BATCH_DURATION + HOOK_CONFIG.EXECUTION_DELAY;
+            return Math.floor((unlockTime - DRAND_CONFIG.GENESIS) / DRAND_CONFIG.PERIOD);
+        }
+
+        // Connect wallet
+        async function connectWallet() {
+            console.log('=== Connect Wallet Called ===');
+            
+            // Check if ethers.js is loaded
+            if (typeof ethers === 'undefined') {
+                alert('Loading libraries... Please wait a moment and try again.');
+                console.error('ethers is undefined');
+                return;
+            }
+            
+            // Wait for MetaMask
+            const ethereumProvider = await waitForEthereum(30);
+            
+            if (!ethereumProvider) {
+                const choice = confirm(
+                    '⚠️ MetaMask Not Found\n\n' +
+                    'Please make sure:\n' +
+                    '✓ MetaMask extension is installed\n' +
+                    '✓ MetaMask is enabled in browser extensions\n' +
+                    '✓ Your browser is supported (Chrome, Firefox, Brave, Edge)\n\n' +
+                    'Click OK to install MetaMask'
+                );
+                
+                if (choice) {
+                    window.open('https://metamask.io/download/', '_blank');
+                }
+                return;
+            }
+
+            try {
+                console.log('Creating Web3Provider...');
+                provider = new ethers.providers.Web3Provider(ethereumProvider);
+                
+                // Check network
+                const network = await provider.getNetwork();
+                if (network.chainId !== 11155111) {
+                    alert('Please switch to Sepolia testnet!');
+                    try {
+                        await window.ethereum.request({
+                            method: 'wallet_switchEthereumChain',
+                            params: [{ chainId: '0xaa36a7' }], // Sepolia
+                        });
+                    } catch (switchError) {
+                        console.error('Failed to switch network:', switchError);
+                        return;
+                    }
+                }
+
+                await provider.send("eth_requestAccounts", []);
+                signer = provider.getSigner();
+                userAddress = await signer.getAddress();
+
+                // Initialize contracts
+                tlisHook = new ethers.Contract(ADDRESSES.TLIS_HOOK, TLIS_HOOK_ABI, signer);
+                wethContract = new ethers.Contract(ADDRESSES.TEST_WETH, ERC20_ABI, signer);
+                usdcContract = new ethers.Contract(ADDRESSES.TEST_USDC, ERC20_ABI, signer);
+                oracleContract = new ethers.Contract(ADDRESSES.DRAND_ORACLE, DRAND_ORACLE_ABI, signer);
+                
+                poolId = getPoolId();
+
+                document.getElementById('connectBtn').classList.add('hidden');
+                document.getElementById('walletInfo').classList.remove('hidden');
+                document.getElementById('walletAddress').textContent = 
+                    userAddress.slice(0, 6) + '...' + userAddress.slice(-4);
+
+                // Load data
+                await loadBalances();
+                await loadBatchInfo();
+                await checkKeeperStatus();
+
+                console.log('Connected:', userAddress);
+                console.log('Pool ID:', poolId);
+            } catch (error) {
+                console.error('Connection error:', error);
+                alert('Failed to connect wallet: ' + error.message);
+            }
+        }
+
+        function disconnect() {
+            userAddress = null;
+            provider = null;
+            signer = null;
+            tlisHook = null;
+            document.getElementById('connectBtn').classList.remove('hidden');
+            document.getElementById('walletInfo').classList.add('hidden');
+        }
+
+        async function loadBalances() {
+            if (!tlisHook || !userAddress) return;
+            
+            try {
+                // Get balances in hook
+                const wethBalance = await tlisHook.getUserBalance(userAddress, ADDRESSES.TEST_WETH);
+                const usdcBalance = await tlisHook.getUserBalance(userAddress, ADDRESSES.TEST_USDC);
+                
+                const wethFormatted = ethers.utils.formatEther(wethBalance);
+                const usdcFormatted = ethers.utils.formatUnits(usdcBalance, 6);
+                
+                document.getElementById('wethBalance').textContent = wethFormatted;
+                document.getElementById('usdcBalance').textContent = usdcFormatted;
+                document.getElementById('sellBalance').textContent = 'Balance: ' + wethFormatted;
+            } catch (error) {
+                console.error('Error loading balances:', error);
+            }
+        }
+
+        async function loadBatchInfo() {
+            if (!tlisHook || !poolId) return;
+            
+            try {
+                // Get current batch ID
+                currentBatchId = await tlisHook.getCurrentBatchId(poolId);
+                document.getElementById('currentBatchId').textContent = currentBatchId.toString();
+                document.getElementById('targetBatch').textContent = '#' + (currentBatchId.toNumber() + 1);
+
+                // Get batch fee
+                const batchFee = await tlisHook.c_batchFee();
+                document.getElementById('batchFee').textContent = ethers.utils.formatEther(batchFee) + ' ETH';
+
+                // Get batch info
+                const batchInfo = await tlisHook.getBatchInfo(poolId, currentBatchId);
+                const intentCount = await tlisHook.getBatchIntentCount(poolId, currentBatchId);
+                
+                document.getElementById('intentCount').textContent = intentCount.toString();
+                document.getElementById('intentProgress').style.width = 
+                    Math.min(intentCount.toNumber() * 10, 100) + '%';
+
+                // Calculate drand round
+                const drandRound = getDrandRoundForBatch(currentBatchId.toNumber());
+                document.getElementById('drandRound').textContent = '#' + drandRound;
+
+                // Calculate time remaining
+                const now = Math.floor(Date.now() / 1000);
+                const lockTime = batchInfo.lockTime.toNumber();
+                const unlockTime = lockTime + HOOK_CONFIG.EXECUTION_DELAY;
+                
+                // Update global timers (these will be updated by setInterval)
+                window.closeTimeTarget = lockTime;
+                window.unlockTimeTarget = unlockTime;
+
+                // Immediately update timer display
+                updateTimers();
+
+                console.log('Batch loaded:', currentBatchId.toString(), 'Intents:', intentCount.toString());
+                console.log('Lock time:', lockTime, 'Unlock time:', unlockTime);
+            } catch (error) {
+                console.error('Error loading batch info:', error);
+            }
+        }
+
+        async function checkKeeperStatus() {
+            if (!tlisHook || !userAddress) return;
+            
+            try {
+                const bond = await tlisHook.s_keeperBonds(userAddress);
+                isKeeper = bond.gt(0);
+                console.log('Keeper status:', isKeeper, 'Bond:', ethers.utils.formatEther(bond));
+            } catch (error) {
+                console.error('Error checking keeper status:', error);
+            }
+        }
+
+        async function submitIntent() {
+            if (!userAddress || !tlisHook) {
+                alert('Please connect your wallet first');
+                return;
+            }
+
+            const sellAmount = document.getElementById('sellAmount').value;
+            if (!sellAmount || sellAmount <= 0) {
+                alert('Please enter an amount to swap');
+                return;
+            }
+
+            try {
+                // Calculate target batch
+                const targetBatch = currentBatchId.toNumber() + 1;
+                const drandRound = getDrandRoundForBatch(targetBatch);
+                
+                console.log('Fetching drand randomness for round:', drandRound);
+                const randomness = await fetchDrandRandomness(drandRound);
+                console.log('Got randomness:', randomness);
+
+                // Encode intent data
+                const intentData = ethers.utils.defaultAbiCoder.encode(
+                    ['bool', 'int256', 'uint160', 'uint160', 'uint256'],
+                    [
+                        false, // zeroForOne (selling WETH which is currency1)
+                        ethers.utils.parseEther(sellAmount).mul(-1), // negative for exactInput
+                        '4295128740', // sqrtPriceLimitX96 (MIN + 1)
+                        '1461446703485210103287273052203988822378723970341', // sqrtPriceLimitX96 (MAX - 1)
+                        0 // minAmountOut
+                    ]
+                );
+
+                // Encrypt intent
+                const encryptedData = xorEncrypt(intentData, randomness);
+                console.log('Encrypted data:', encryptedData);
+
+                // Get batch fee
+                const batchFee = await tlisHook.c_batchFee();
+
+                // Create pool key
+                const poolKey = {
+                    currency0: ADDRESSES.TEST_USDC,
+                    currency1: ADDRESSES.TEST_WETH,
+                    fee: 3000,
+                    tickSpacing: 60,
+                    hooks: ADDRESSES.TLIS_HOOK
+                };
+
+                console.log('Submitting intent...');
+                const tx = await tlisHook.submitIntent(poolKey, encryptedData, targetBatch, {
+                    value: batchFee
+                });
+                
+                alert('Transaction submitted! Waiting for confirmation...');
+                const receipt = await tx.wait();
+                
+                console.log('Intent submitted!', receipt.transactionHash);
+                alert('Intent submitted successfully!\nTx: ' + receipt.transactionHash);
+
+                // Reload batch info
+                await loadBatchInfo();
+            } catch (error) {
+                console.error('Error submitting intent:', error);
+                alert('Failed to submit intent: ' + (error.reason || error.message));
+            }
+        }
+
+        async function executeBatch() {
+            if (!userAddress || !tlisHook) {
+                alert('Please connect your wallet first');
+                return;
+            }
+
+            if (!window.unlockTimeTarget || Date.now() / 1000 < window.unlockTimeTarget) {
+                alert('Batch is not unlocked yet. Please wait.');
+                return;
+            }
+
+            try {
+                console.log('Executing batch:', currentBatchId.toString());
+                
+                const tx = await tlisHook.executeBatch(poolId, currentBatchId);
+                alert('Transaction submitted! Waiting for confirmation...');
+                
+                const receipt = await tx.wait();
+                console.log('Batch executed!', receipt.transactionHash);
+                alert('Batch executed successfully!\nTx: ' + receipt.transactionHash);
+
+                // Reload data
+                await loadBatchInfo();
+                await loadBalances();
+            } catch (error) {
+                console.error('Error executing batch:', error);
+                alert('Failed to execute batch: ' + (error.reason || error.message));
+            }
+        }
+
+        async function registerKeeper() {
+            if (!userAddress || !tlisHook) {
+                alert('Please connect your wallet first');
+                return;
+            }
+
+            try {
+                const keeperBond = await tlisHook.c_minKeeperBond();
+                
+                console.log('Registering as keeper with bond:', ethers.utils.formatEther(keeperBond));
+                const tx = await tlisHook.registerKeeper({ value: keeperBond });
+                alert('Transaction submitted! Waiting for confirmation...');
+                
+                const receipt = await tx.wait();
+                console.log('Registered as keeper!', receipt.transactionHash);
+                alert('You are now a keeper!\nTx: ' + receipt.transactionHash);
+
+                await checkKeeperStatus();
+            } catch (error) {
+                console.error('Error registering keeper:', error);
+                alert('Failed to register: ' + (error.reason || error.message));
+            }
+        }
+
+        // Format time as MM:SS
+        function formatTime(seconds) {
+            if (isNaN(seconds)) return '--:--';
+            if (seconds <= 0) return '00:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // Update countdown timers
+        function updateTimers() {
+            if (!window.closeTimeTarget || !window.unlockTimeTarget) return;
+
+            const now = Math.floor(Date.now() / 1000);
+            const closeRemaining = window.closeTimeTarget - now;
+            const unlockRemaining = window.unlockTimeTarget - now;
+
+            // Update close time
+            if (closeRemaining <= 0) {
+                document.getElementById('closesIn').textContent = 'CLOSED';
+                document.getElementById('closesIn').style.color = '#ef4444';
+            } else {
+                document.getElementById('closesIn').textContent = formatTime(closeRemaining);
+                document.getElementById('closesIn').style.color = '#f59e0b';
+            }
+
+            // Update unlock status
+            if (unlockRemaining <= 0) {
+                document.getElementById('unlockLabel').textContent = 'Unlocked:';
+                document.getElementById('unlocksIn').textContent = 'NOW!';
+                document.getElementById('unlocksIn').classList.add('unlocked');
+                
+                // Check keeper priority (first 60 seconds)
+                const priorityRemaining = unlockRemaining + 60;
+                if (priorityRemaining > 0 && priorityRemaining <= 60) {
+                    document.getElementById('keeperPriority').classList.remove('hidden');
+                    document.getElementById('priorityTime').textContent = formatTime(priorityRemaining);
+                    
+                    if (!isKeeper) {
+                        document.getElementById('executeBtn').textContent = '🛡️ Keeper Priority';
+                        document.getElementById('executeBtn').style.background = '#374151';
+                        document.getElementById('executeBtn').disabled = true;
+                        document.getElementById('registerKeeperBtn').classList.remove('hidden');
+                    } else {
+                        document.getElementById('executeBtn').textContent = '⚡ Execute (Keeper)';
+                        document.getElementById('executeBtn').style.background = '#10b981';
+                        document.getElementById('executeBtn').disabled = false;
+                    }
+                } else {
+                    document.getElementById('keeperPriority').classList.add('hidden');
+                    document.getElementById('executeBtn').textContent = '⚡ Execute Batch';
+                    document.getElementById('executeBtn').style.background = '#10b981';
+                    document.getElementById('executeBtn').disabled = false;
+                    document.getElementById('registerKeeperBtn').classList.add('hidden');
+                }
+            } else {
+                document.getElementById('unlockLabel').textContent = 'Unlocks in:';
+                document.getElementById('unlocksIn').textContent = formatTime(unlockRemaining);
+                document.getElementById('unlocksIn').classList.remove('unlocked');
+                document.getElementById('unlocksIn').style.color = '#f59e0b';
+                document.getElementById('executeBtn').textContent = '⏰ Waiting for Unlock';
+                document.getElementById('executeBtn').style.background = '#374151';
+                document.getElementById('executeBtn').disabled = true;
+            }
+        }
+
+        // Start countdown
+        setInterval(updateTimers, 1000);
+
+        // Setup Ethereum event listeners
+        function setupEthereumListeners() {
+            const ethereumProvider = detectEthereum();
+            if (!ethereumProvider) return;
+            
+            console.log('Setting up Ethereum event listeners');
+            
+            // Account changes
+            if (ethereumProvider.on) {
+                ethereumProvider.on('accountsChanged', (accounts) => {
+                    console.log('Accounts changed:', accounts);
+                    if (accounts.length === 0) {
+                        disconnect();
+                    } else {
+                        connectWallet();
+                    }
+                });
+
+                ethereumProvider.on('chainChanged', (chainId) => {
+                    console.log('Chain changed:', chainId);
+                    window.location.reload();
+                });
+                
+                ethereumProvider.on('disconnect', () => {
+                    console.log('Provider disconnected');
+                    disconnect();
+                });
+            }
+        }
+    </script>
+</body>
+</html>

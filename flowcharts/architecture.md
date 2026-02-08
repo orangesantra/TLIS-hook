@@ -1,42 +1,38 @@
 # TLIS(Time-Locked Intent System) Hook Architecture
 
-## Context: Uniswap V4 and MEV
+## What is TLIS Hook?
 
-**Important:** Uniswap V4 pools are **NOT MEV-resistant by default**. V4 provides:
-- ✅ Hooks system (extensibility)
-- ✅ Singleton architecture (gas efficiency)  
-- ✅ Flash accounting (capital efficiency)
-- ❌ NO built-in MEV protection
+**TLIS Hook** is a Uniswap V4 hook that gives traders a form of privacy to their trade settlement using **encryption + randomness**. 
 
-**Standard V4 pools** (without special hooks) **still suffer from:**
-- Sandwich attacks
-- Front-running
-- JIT liquidity attacks
-- Toxic order flow
+Users submit encrypted swap intents that remain hidden for 5 minutes, then execute at **surprise prices** (market ± 1% random) determined by verifiable randomness from Drand. This makes MEV attacks unprofitable while adding a gamified trading experience where you might get lucky and beat the market - all within your safety bounds.
 
-**TLISHook is a V4 hook that ADDS MEV protection** on top of V4's infrastructure. Without this hook, V4 pools have the same MEV vulnerabilities as V2/V3.
+**Key Features:**
+- > **Privacy:** Encrypted intents (5-min collection window)
+- > **Surprise Pricing:** Random execution prices ± 1%
+- > **Protected:** Always within your specified bounds
+- > **Atomic:** Batch execution prevents manipulation
 
 ---
 
 ## Problems & Solutions
 
-### 🎯 MEV Exploitation
+### > MEV Exploitation
 **Problem:** 2-5% loss to sandwich attacks in standard V4 pools  
 **Solution:** Time-locked encryption (5 min) + XOR with drand randomness → Zero mempool visibility
 
-### 🔍 Privacy Leakage
+### > Privacy Leakage
 **Problem:** All trade details public before execution  
 **Solution:** Encrypted intents, decryption only at execution time → Temporal privacy
 
-### 🎲 Predictable Execution
+### > Predictable Execution
 **Problem:** Deterministic prices enable JIT MEV attacks  
 **Solution:** Surprise pricing (market ± 1% random) → Unpredictable execution
 
-### ⚡ Front-Running
+### > Front-Running
 **Problem:** Transaction reordering extracts value  
 **Solution:** Atomic batch execution with randomized prices → Front-running unprofitable
 
-### 🛡️ Slippage Manipulation
+### > Slippage Manipulation
 **Problem:** Wide slippage bounds exploited by attackers  
 **Solution:** User-defined price bounds + surprise pricing → Protected within limits
 
@@ -44,30 +40,30 @@
 
 ## Key Innovations
 
-### 🔐 Time-Locked Intent System (TLIS)
+### > Time-Locked Intent System (TLIS)
 - Intents encrypted with future drand randomness (per-intent round)
 - 5-minute collection window where trade flow completely hidden
 - No trusted third party needed (drand = decentralized beacon)
 
-### 🎲 Gamified Surprise Pricing
+### > Gamified Surprise Pricing
 - Execution price = market ± 1% random (verifiable via drand)
 - **Risk/Reward:** Wide bounds = more surprise, tight bounds = predictability
 - **Protected:** Always clamped to user's min/max limits
 - Makes MEV unprofitable while adding excitement to trading
 
-### 📦 Atomic Batch Execution
+### > Atomic Batch Execution
 - All swaps execute in single `unlock()` → `unlockCallback()` transaction
 - No partial execution, no inter-swap manipulation → Eliminates sandwich attacks
 
-### ⏰ Decentralized Coordination
+### > Decentralized Coordination
 - Batch IDs from `timestamp / 300`, unlock time calculated deterministically
 - Anyone can predict timing → Enables permissionless keeper network
 
-### 🔗 Drand Integration
+### > Drand Integration
 - Uses quicknet (3-second rounds) for encryption + randomness
 - Decentralized, verifiable, unpredictable → Trustless randomness source
 
-### 💰 Escrow Settlement
+### > Escrow Settlement
 - Users deposit tokens into `s_userBalances` mapping
 - Hook debits inputs, credits outputs atomically → Autonomous execution without additional signatures
 
@@ -153,31 +149,31 @@ The combination of time-locked encryption (hiding trade details) and random surp
 
 **TLISHook transforms boring swaps into exciting gambles** - but with safety rails:
 
-### 🎰 The Bet
+### > The Bet
 - You're betting on randomness, not against the house
 - Set your risk tolerance via bounds: tight bounds (safe) vs wide bounds (adventurous)
 - Every trade is a mini-lottery where you might beat the market
 
-### 🎲 The Randomness
+### > The Randomness
 - Verifiable via drand - provably fair, can't be manipulated
 - Same randomness for everyone in the batch (no favoritism)
 - ±1% range means real possibility of significantly better/worse prices
 
-### 🛡️ The Safety Net
+### > The Safety Net
 - Can't lose more than your worst-case bound (minSqrtPriceX96/maxSqrtPriceX96)
 - minAmountOut provides additional protection
 - If random price exceeds your bound, you get your bound (best case for you)
 
-### 🎯 The Strategy
+### > The Strategy
 - **Conservative:** Set bounds ±0.2% from market → guaranteed near-market execution
 - **Moderate:** Set bounds ±2% from market → good chance of surprise upside
 - **Aggressive:** Set bounds ±5% from market → high risk, high reward potential
 - **Timing:** Trade during high volatility for bigger surprise potential
 
-### 🎉 The Experience
+### > The Experience
 **Traditional V4 swap:** "I'm selling 1 ETH at market price ~$2000"  
-**TLISHook swap:** "I'm okay with $1950-$2050 for my ETH... let's see what I get! 🎲"  
-→ Executes at $2014 → "YES! I beat the market! 🎉"  
-→ Or $1964 → "Unlucky this time, but still within my limits ✅"
+**TLISHook swap:** "I'm okay with $1950-$2050 for my ETH... let's see what I get! "  
+→ Executes at $2014 → "YES! I beat the market! "  
+→ Or $1964 → "Unlucky this time, but still within my limits "
 
 **Result:** Trading becomes engaging, strategic, and fun - while being MORE secure than traditional swaps due to MEV protection. You're not just avoiding MEV extraction; you're actively participating in a fair game where luck might give you BETTER prices than market.

@@ -1,3 +1,4 @@
+```mermaid
 flowchart TB
     User([👤 User])
     
@@ -44,3 +45,4 @@ flowchart TB
     class User,Keeper,Done userClass
     class Deposit,Submit,Batch,Lock,Withdraw processClass
     class Execute,Surprise,Swap,Settle execClass
+```

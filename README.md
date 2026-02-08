@@ -2,6 +2,8 @@
 
 A Uniswap V4 hook implementing privacy-preserving batch auctions using time-locked intents to reduce MEV and improve execution quality.
 
+## for detailed architechture refer to `flowchart` folder.
+
 ## Deployment
 
 Chain - Sepolia

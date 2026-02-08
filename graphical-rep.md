@@ -200,46 +200,7 @@ flowchart TB
 
 ---
 
-## Key Statistics
-
-```mermaid
-pie title MEV Protection Coverage
-    "Sandwich Attacks" : 100
-    "Front-Running" : 100
-    "JIT Liquidity" : 85
-    "Toxic Flow" : 90
-```
-
-```mermaid
-%%{init: {'theme':'base', 'themeVariables': { 'fontSize':'18px'}}}%%
-graph LR
-    subgraph Stats[📊 TLISHook Stats]
-        S1[🔐 Privacy: 5 minutes]
-        S2[🎲 Randomness: ±1%]
-        S3[⏱️ Batch: 300 seconds]
-        S4[💰 Fee: 0.001 ETH]
-        S5[🛡️ Keeper: 50% reward]
-        S6[⚡ Delay: 60 seconds]
-    end
-    
-    classDef statsClass fill:#8b5cf6,stroke:#6d28d9,color:#fff,stroke-width:2px,font-size:16px
-    class S1,S2,S3,S4,S5,S6 statsClass
-```
-
----
-
-## Strategy Guide
-
-| Risk Level | Bounds | Safety | Surprise Potential | Best For |
-|------------|--------|--------|-------------------|----------|
-| 🟢 **Conservative** | ±0.2% | ⭐⭐⭐⭐⭐ | ⭐ | Risk-averse traders |
-| 🟡 **Moderate** | ±2% | ⭐⭐⭐⭐ | ⭐⭐⭐ | Balanced approach |
-| 🟠 **Aggressive** | ±5% | ⭐⭐⭐ | ⭐⭐⭐⭐⭐ | Risk-tolerant traders |
-| 🔴 **Maximum** | ±10% | ⭐⭐ | ⭐⭐⭐⭐⭐ | Gamblers & arbitrageurs |
-
----
-
-## The Innovation Summary
+## The Summary
 
 ```mermaid
 flowchart TB

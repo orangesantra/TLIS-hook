@@ -2,6 +2,17 @@
 
 A Uniswap V4 hook implementing privacy-preserving batch auctions using time-locked intents to reduce MEV and improve execution quality.
 
+## Deployment
+
+Chain - Sepolia
+
+POOL_MANAGER = 0x8C4BcBE6b9eF47855f97E675296FA3F6fafa5F1A
+DRAND_ORACLE = 0xf7801a6025b2d2d6e2b22895bf928f84bcefb9d7
+TLIS_HOOK = 0xF1CB36943FF487579B02BC2CAcA1a20e071DC0C0
+TEST_USDC = 0xEC476a01F537992aD68D8C16AAcc12a214f05dAC
+TEST_WETH = 0x7D07C0A8a726aa9c30d5477F15Aa1D0B8532c589
+MODIFY_LIQUIDITY_ROUTER = 0xc5595C6011523D9AF9C01242F35fb683C3DE8731
+
 ## Overview
 
 The TLIS Hook allows users to submit encrypted trading intents that are collected into batches and executed after a time delay. This design prevents front-running, reduces sandwich attacks, and enables better price discovery through batch settlement.

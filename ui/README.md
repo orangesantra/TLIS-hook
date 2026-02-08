@@ -4,7 +4,7 @@ Time-Locked Intent Settlement - Frontend Interface
 
 ## > Quick Start
 
-**Just open the file in your browser:**
+**Just open the file in  browser:**
 
 ```bash
 # Open directly
@@ -25,10 +25,10 @@ python -m http.server 8000
 - **Submit Encrypted Intents** - XOR encryption with drand randomness
 - **Real-time Batch Monitoring** - Live countdown timers and status updates
 - **Keeper Execution** - Priority execution window for registered keepers
-- **Activity Feed** - Track your pending and executed intents
+- **Activity Feed** - Track  pending and executed intents
 - **One-Page Dashboard** - All features accessible without navigation
 
-## > What You Get
+## > What to Get
 
 - **Single HTML file** - Everything in one place
 - **Zero build process** - No compilation needed
@@ -40,7 +40,7 @@ python -m http.server 8000
 - **Submit Encrypted Intents** - XOR encryption with drand randomness
 - **Real-time Batch Monitoring** - Live countdown timers and status updates
 - **Keeper Execution** - Priority execution window for registered keepers
-- **Activity Feed** - Track your pending and executed intents
+- **Activity Feed** - Track  pending and executed intents
 - **One-Page Dashboard** - All features accessible without navigation
 
 ## > File Structure
@@ -76,7 +76,7 @@ After batch unlocks:
 
 ## > Next Steps (TODO in JavaScript)
 
-The HTML file has placeholder functions. You need to implement:
+The HTML file has placeholder functions, need to implement:
 
 1. **Contract ABIs** - Add TLISHook ABI
 2. **Read functions** - getCurrentBatchId, getBatchInfo, balances

@@ -405,9 +405,6 @@ contract TLISHook is BaseHook, IUnlockCallback {
         if (currentBatch > 0) {
             _tryExecutePendingBatches(poolId, currentBatch);
         }
-
-        // If this is a direct swap (not from batch execution), it proceeds normally
-        // In production, you might want to force all swaps through the intent system
         
         return (BaseHook.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, 0);
     }

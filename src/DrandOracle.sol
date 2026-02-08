@@ -61,7 +61,7 @@ contract DrandOracle {
      * @notice Submit drand randomness for a specific round
      * @param round The drand round number
      * @param rand The randomness value (32 bytes)
-     * @dev In production, this would verify BLS signature proof
+     * @dev TODO: post hackathon, this would verify BLS signature proof
      */
     function submitRandomness(uint256 round, bytes32 rand) external {
         if (msg.sender != relayer) revert OnlyRelayer();

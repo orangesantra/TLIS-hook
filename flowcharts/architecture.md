@@ -1,4 +1,4 @@
-# TLISHook Architecture
+# TLIS(Time-Locked Intent System) Hook Architecture
 
 ## Context: Uniswap V4 and MEV
 
@@ -18,89 +18,58 @@
 
 ---
 
-## Pain Points
+## Problems & Solutions
 
-### 🎯 MEV Exploitation in Standard V4 Pools
-**Problem:** Even on Uniswap V4, sophisticated bots scan the mempool and front-run profitable trades. A user submitting a large swap to a vanilla V4 pool can still lose 2-5% to sandwich attacks.
+### 🎯 MEV Exploitation
+**Problem:** 2-5% loss to sandwich attacks in standard V4 pools  
+**Solution:** Time-locked encryption (5 min) + XOR with drand randomness → Zero mempool visibility
 
-**How TLISHook Solves It:** Time-locked encryption hides trade details during collection phase. Intents are XOR encrypted with future drand randomness - nobody can decrypt until the unlock time passes.
+### 🔍 Privacy Leakage
+**Problem:** All trade details public before execution  
+**Solution:** Encrypted intents, decryption only at execution time → Temporal privacy
 
-### 🔍 Privacy Leakage in V4 Swaps
-**Problem:** All V4 swap transaction details (amounts, directions, addresses) are public in the mempool before execution. Large traders reveal their positions, market makers can adjust prices, competitors gain intelligence.
+### 🎲 Predictable Execution
+**Problem:** Deterministic prices enable JIT MEV attacks  
+**Solution:** Surprise pricing (market ± 1% random) → Unpredictable execution
 
-**How TLISHook Solves It:** Encrypted intents hide all parameters for 5 minutes during batch collection. Decryption only happens atomically at execution time.
+### ⚡ Front-Running
+**Problem:** Transaction reordering extracts value  
+**Solution:** Atomic batch execution with randomized prices → Front-running unprofitable
 
-### 📊 Predictable Execution in V4
-**Problem:** V4 swaps have deterministic execution prices, enabling "just-in-time" MEV attacks. Attackers submit transactions that execute right before victim trades, manipulating prices profitably.
-
-**How TLISHook Solves It:** Surprise pricing adds ±1% randomness (verifiable via drand). Even if encrypted data leaks, execution price remains unpredictable until drand publishes randomness.
-
-### ⚡ Front-Running (Still Possible in V4)
-**Problem:** Even with V4, validators and searchers can reorder transactions to extract value. Priority gas auctions (PGA) waste user funds competing for block space.
-
-**How TLISHook Solves It:** Batch execution with randomized prices makes front-running unprofitable. All trades execute atomically in single transaction at surprise prices.
-
-### 🛡️ Slippage Manipulation in V4 Swaps
-**Problem:** Users set wide slippage bounds (5-10%) to ensure execution on V4 pools, but attackers exploit this by pushing prices to the worst acceptable level via sandwich attacks.
-
-**How TLISHook Solves It:** User-defined price bounds (minSqrtPriceX96, maxSqrtPriceX96) + minAmountOut protection + surprise pricing. Random execution price always clamped to user limits. If random price exceeds bounds, users get their limit price (best case scenario).
+### 🛡️ Slippage Manipulation
+**Problem:** Wide slippage bounds exploited by attackers  
+**Solution:** User-defined price bounds + surprise pricing → Protected within limits
 
 ---
 
-## Core Innovations
+## Key Innovations
 
 ### 🔐 Time-Locked Intent System (TLIS)
-**What:** Intents encrypted with XOR using future drand randomness (per-intent drandRound). Decryption key only available after batch unlock time.
+- Intents encrypted with future drand randomness (per-intent round)
+- 5-minute collection window where trade flow completely hidden
+- No trusted third party needed (drand = decentralized beacon)
 
-**Why:** Creates temporal privacy - intents visible on-chain but unreadable until execution. No trusted third party needed (drand is decentralized beacon).
+### 🎲 Gamified Surprise Pricing
+- Execution price = market ± 1% random (verifiable via drand)
+- **Risk/Reward:** Wide bounds = more surprise, tight bounds = predictability
+- **Protected:** Always clamped to user's min/max limits
+- Makes MEV unprofitable while adding excitement to trading
 
-**Impact:** 5-minute collection window where trade flow is completely hidden, preventing all mempool-based attacks.
+### 📦 Atomic Batch Execution
+- All swaps execute in single `unlock()` → `unlockCallback()` transaction
+- No partial execution, no inter-swap manipulation → Eliminates sandwich attacks
 
-### 🎲 Surprise Pricing: Gamified Trading with Safety Nets
-**What:** Every swap executes at a **surprise price** = market price ± random offset (±1% in sqrtPriceX96 space). You might get lucky and pay less, or unlucky and pay more, but **always within your bounds**. Randomness from drand (verifiable, unpredictable).
-
-**The Game Element:**
-- 🎰 **Risk/Reward:** Set wide bounds for higher chance of surprise upside, or tight bounds for predictability
-- 🎲 **Luck Factor:** Alice sells at $1964 (unlucky -1.8%), Bob buys at $2014 (lucky +0.7%), Carol hits max bound at $2020
-- 🎯 **Strategic Betting:** Trade during volatile batches for bigger surprises, or wait for stable batches for safety
-- 🛡️ **Protected Gambling:** Unlike casino, you can't lose more than your specified worst-case (bounds always enforced)
-
-**The MEV Protection:**
-- Makes arbitrage/front-running unprofitable since execution price unknown until after commitment
-- Even attackers face same price uncertainty as honest users (can't predict if they'll win or lose)
-- Converts zero-sum MEV game into fun user gamble with house protection
-
-**Why It's Powerful:** Combines **excitement** (random outcomes, potential for better prices) + **safety** (bounds guarantee worst-case protection) + **fairness** (same randomness for everyone) + **fun** (trading feels like skill-based lottery, not sterile finance).
-
-**User Perspective:** "I'm willing to get anywhere between $1950-$2050 for my ETH. Let's see if I get lucky!" → Executes at $2014 → "Nice! I beat the market by $14 🎉"
-
-### 📦 Batch Atomicity
-**What:** All intents in a batch execute in single `poolManager.unlock()` → `unlockCallback()` flow. No partial execution, no state changes between swaps.
-
-**Why:** Prevents inter-batch MEV and toxic flow. Settlement happens atomically - either all swaps succeed or all revert.
-
-**Impact:** Eliminates sandwich attacks within batch. Hook acts as escrow, settling all trades simultaneously.
-
-### ⏰ Timestamp-Based Coordination
-**What:** Batch IDs calculated from `block.timestamp / 300` (not sequential counters). Unlock time = `(batchId + 1) * 300 + 60`.
-
-**Why:** Makes batch timing predictable without central coordination. Anyone can calculate when a batch closes and unlocks.
-
-**Impact:** Enables decentralized keeper network - no single entity controls execution timing.
+### ⏰ Decentralized Coordination
+- Batch IDs from `timestamp / 300`, unlock time calculated deterministically
+- Anyone can predict timing → Enables permissionless keeper network
 
 ### 🔗 Drand Integration
-**What:** Uses drand quicknet (3-second rounds) for both encryption and randomness. Each intent stores target drandRound calculated at submission.
+- Uses quicknet (3-second rounds) for encryption + randomness
+- Decentralized, verifiable, unpredictable → Trustless randomness source
 
-**Why:** Drand is decentralized, verifiable, and unpredictable. Nobody (including hook operator) can manipulate or predict future randomness.
-
-**Impact:** Trustless randomness source that's already live and battle-tested. No additional oracle assumptions.
-
-### 💰 Escrow-Based Settlement
-**What:** Users deposit tokens into hook's `s_userBalances` mapping. At execution, hook debits inputs and credits outputs atomically.
-
-**Why:** Encrypted intents mean users can't pre-approve exact amounts. Escrow gives hook the ability to settle without user interaction.
-
-**Impact:** Enables fully autonomous execution. After intent submission, users don't need to sign anything - keeper can execute and settle automatically.
+### 💰 Escrow Settlement
+- Users deposit tokens into `s_userBalances` mapping
+- Hook debits inputs, credits outputs atomically → Autonomous execution without additional signatures
 
 ---
 
